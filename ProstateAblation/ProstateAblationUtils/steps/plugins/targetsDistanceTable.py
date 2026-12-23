@@ -273,12 +273,12 @@ class TargetsDistanceTable(ProstateAblationPlugin):
     self.comboBoxList.clear()
   
   def setTargetTableSizeConstraints(self):
-    self.targetTable.horizontalHeader().setResizeMode(qt.QHeaderView.Stretch)
-    self.targetTable.horizontalHeader().setResizeMode(0, qt.QHeaderView.Fixed)
-    self.targetTable.horizontalHeader().setResizeMode(1, qt.QHeaderView.ResizeToContents)
-    self.targetTable.horizontalHeader().setResizeMode(2, qt.QHeaderView.Stretch)
-    self.targetTable.horizontalHeader().setResizeMode(3, qt.QHeaderView.ResizeToContents)
-    self.targetTable.horizontalHeader().setResizeMode(4, qt.QHeaderView.ResizeToContents)
+    self.targetTable.horizontalHeader().setSectionResizeMode(qt.QHeaderView.Stretch)
+    self.targetTable.horizontalHeader().setSectionResizeMode(0, qt.QHeaderView.Fixed)
+    self.targetTable.horizontalHeader().setSectionResizeMode(1, qt.QHeaderView.ResizeToContents)
+    self.targetTable.horizontalHeader().setSectionResizeMode(2, qt.QHeaderView.Stretch)
+    self.targetTable.horizontalHeader().setSectionResizeMode(3, qt.QHeaderView.ResizeToContents)
+    self.targetTable.horizontalHeader().setSectionResizeMode(4, qt.QHeaderView.ResizeToContents)
 
   def setupConnections(self):
     self.targetTable.connect('clicked(QModelIndex)', self.onTargetSelectionChanged)
@@ -313,9 +313,9 @@ class TargetsDistanceTable(ProstateAblationPlugin):
       self.keyReleaseEventObservers[interactor] = interactor.AddObserver("KeyReleaseEvent", self.onKeyReleasedEvent)
 
   def disconnectKeyEventObservers(self):
-    for interactor, tag in self.keyPressEventObservers.iteritems():
+    for interactor, tag in self.keyPressEventObservers.items():
       interactor.RemoveObserver(tag)
-    for interactor, tag in self.keyReleaseEventObservers.iteritems():
+    for interactor, tag in self.keyReleaseEventObservers.items():
       interactor.RemoveObserver(tag)
 
   def onKeyPressedEvent(self, caller, event):
@@ -431,7 +431,7 @@ class TargetsDistanceTable(ProstateAblationPlugin):
     self.moveTargetMode = False
 
   def clearTargetMovementObserverAndAnnotations(self):
-    for widget, (observer, annotation) in self.mouseReleaseEventObservers.iteritems():
+    for widget, (observer, annotation) in self.mouseReleaseEventObservers.items():
       sliceView = widget.sliceView()
       interactor = sliceView.interactorStyle().GetInteractor()
       interactor.RemoveObserver(observer)

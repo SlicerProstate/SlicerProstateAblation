@@ -48,7 +48,7 @@ class ProstateAblationTrainingPlugin(ProstateAblationPlugin):
     self.simulateIntraopPhaseButton.enabled = True
     intraopZipFile = self.initiateSampleDataDownload(ProstateAblationConstants.INTRAOP_SAMPLE_DATA_URL)
     if not self.sampleDownloader.wasCanceled() and intraopZipFile:
-      print intraopZipFile
+      print(intraopZipFile)
       self.unzipFileAndCopyToDirectory(intraopZipFile, self.session.intraopDICOMDirectory)
       
 
@@ -79,11 +79,11 @@ class ProstateAblationTrainingPlugin(ProstateAblationPlugin):
       self.copyDirectory(filepath.replace(".zip", ""), copyToDirectory)
     except zipfile.BadZipfile as exc:
       slicer.util.errorDisplay("An error appeared while extracting %s. If the file is corrupt, please delete it and try "
-                               "again." % filepath, detailedText=str(exc.message))
+                               "again." % filepath, detailedText=str(exc))
       self.clearData()
 
   def copyDirectory(self, source, destination, recursive=True):
-    print source
+    print(source)
     assert os.path.isdir(source)
     for listObject in os.listdir(source):
       current = os.path.join(source, listObject)

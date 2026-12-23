@@ -8,7 +8,7 @@ import SimpleITK as sitk
 import sitkUtils
 
 from ..constants import ProstateAblationConstants
-from base import ProstateAblationLogicBase, ProstateAblationStep
+from .base import ProstateAblationLogicBase, ProstateAblationStep
 
 from SlicerDevelopmentToolboxUtils.decorators import onModuleSelected
 from SlicerDevelopmentToolboxUtils.helpers import SliceAnnotation
@@ -46,12 +46,10 @@ class OpenSourceZFrameRegistration(ZFrameRegistrationBase):
 
     params = {'inputVolume': self.inputVolume, 'startSlice': start, 'endSlice': end,
               'outputTransform': self.outputTransform}
-    print params
+    print(params)
     slicer.cli.run(slicer.modules.zframeregistration, None, params, wait_for_completion=True)
 
-class ProstateAblationZFrameRegistrationStepLogic(ProstateAblationLogicBase):
-
-  __metaclass__ = Singleton
+class ProstateAblationZFrameRegistrationStepLogic(ProstateAblationLogicBase, metaclass=Singleton):
 
   ZFRAME_MODEL_PATH = 'zframe-model.vtk'
   ZFRAME_TEMPLATE_VTK_FILE_NAME = 'CryoTemplate.vtk'
@@ -133,7 +131,7 @@ class ProstateAblationZFrameRegistrationStepLogic(ProstateAblationLogicBase):
     self.templateConfig = []
     defaultTemplateFile = os.path.join(self.resourcesPath, "zframe", self.ZFRAME_NEEDLEPATH_CONFIG_FILE_NAME)
 
-    reader = csv.reader(open(defaultTemplateFile, 'rb'))
+    reader = csv.reader(open(defaultTemplateFile, newline=''))
     try:
       next(reader)
       for row in reader:
@@ -542,7 +540,7 @@ class ProstateAblationZFrameRegistrationStep(ProstateAblationStep):
 
     except AttributeError as exc:
       slicer.util.errorDisplay("An error occurred. For further information click 'Show Details...'",
-                   windowTitle=self.__class__.__name__, detailedText=str(exc.message))
+                   windowTitle=self.__class__.__name__, detailedText=str(exc))
     else:
       self.setBackgroundToVolumeID(zFrameTemplateVolume.GetID())
       self.approveZFrameRegistrationButton.enabled = True

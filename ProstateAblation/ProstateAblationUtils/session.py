@@ -2,11 +2,11 @@ import os, logging
 import vtk, ctk, ast, qt
 import numpy
 import slicer
-from sessionData import SessionData
+from .sessionData import SessionData
 from ProstateAblationUtils.constants import ProstateAblationConstants as constants
 from ProstateAblationUtils.steps.plugins.targetsDefinition import TargetsDefinitionPlugin
 from ProstateAblationUtils.steps.plugins.targetsDefinitionTable import ZFrameGuidanceComputation
-from helpers import SeriesTypeManager
+from .helpers import SeriesTypeManager
 
 from SlicerDevelopmentToolboxUtils.exceptions import DICOMValueError, UnknownSeriesError
 from SlicerDevelopmentToolboxUtils.constants import DICOMTAGS, FileExtension, STYLE
@@ -95,7 +95,7 @@ class ProstateAblationSession(StepBasedSession):
   def currentSeries(self, series):
     if series == self.currentSeries:
       return
-    print "set current Series on session"
+    print("set current Series on session")
     if series and series not in self.seriesList :
       raise UnknownSeriesError("Series %s is unknown" % series)
     self._currentSeries = series
@@ -140,9 +140,7 @@ class ProstateAblationSession(StepBasedSession):
     self.targetingPlugin.cleanup()
     self.needleModelNode = None
     self.affectedAreaModelNode = None
-    self.segmentationEditorNoneButton = None
     self.segmentationEditorShow3DButton = None
-    self.segmentationEditorMaskOverWriteCombox = None
     self.segmentEditorNode = None
     self.setupNeedleAndSegModelNode()
 
@@ -178,9 +176,9 @@ class ProstateAblationSession(StepBasedSession):
   
   
   def setupFiducialWidgetAndTableWidget(self):
-    self.targetingPlugin.fiducialsWidget.addEventObserver(slicer.vtkMRMLMarkupsNode().MarkupAddedEvent,
+    self.targetingPlugin.fiducialsWidget.addEventObserver(slicer.vtkMRMLMarkupsNode.PointPositionDefinedEvent,
                                      self.updateAffectiveZoneAndDistance)
-    self.targetingPlugin.fiducialsWidget.addEventObserver(slicer.vtkMRMLMarkupsNode().MarkupRemovedEvent,
+    self.targetingPlugin.fiducialsWidget.addEventObserver(slicer.vtkMRMLMarkupsNode.PointRemovedEvent,
                                                           self.updateAffectiveZoneAndDistance)
     self.targetingPlugin.targetTablePlugin.addEventObserver(self.targetingPlugin.targetTablePlugin.TargetPosUpdatedEvent, self.updateAffectiveZoneAndDistance)
 
@@ -262,22 +260,8 @@ class ProstateAblationSession(StepBasedSession):
     self.startIntraopDICOMReceiver()
     
   def setupSegmentationWidget(self):
-    for child in self.segmentationEditor.children():
-      if child.className() == 'QGroupBox':
-        if child.title == 'Effects':
-          self.segmentationEditorNoneButton = child.children()[1]
-      if child.className() == 'ctkMenuButton':
-        if child.text == ' Show 3D':
-          self.segmentationEditorShow3DButton = child
-      if child.className() == 'ctkCollapsibleGroupBox':
-        if child.title == 'Masking':
-          for grandchild in child.children():
-            if grandchild.className() == 'QComboBox':
-              if grandchild.findText('All segments') > -1 and \
-                 grandchild.findText('Visible segments') > -1 and \
-                 grandchild.findText('None') > -1:
-                self.segmentationEditorMaskOverWriteCombox = grandchild
-  
+    self.segmentationEditorShow3DButton = slicer.util.findChild(self.segmentationEditor, "Show3DButton")
+
   def clearOldNodesByName(self, name):
     collection = slicer.mrmlScene.GetNodesByName(name)
     for index in range(collection.GetNumberOfItems()):
@@ -323,7 +307,7 @@ class ProstateAblationSession(StepBasedSession):
       slicer.mrmlScene.AddNode(self.segmentEditorNode)   
     self.segmentationEditor.setMRMLScene(slicer.mrmlScene)
     self.segmentationEditor.setMRMLSegmentEditorNode(self.segmentEditorNode)
-    self.segmentationEditorMaskOverWriteCombox.setCurrentIndex(self.segmentationEditorMaskOverWriteCombox.findText('None'))
+    self.segmentEditorNode.SetOverwriteMode(slicer.vtkMRMLSegmentEditorNode.OverwriteNone)
 
   def updateAffectiveZoneAndDistance(self, caller = None, event = None):
     self.updateAffectiveZone()
@@ -338,7 +322,7 @@ class ProstateAblationSession(StepBasedSession):
         if self.targetingPlugin.targetTablePlugin.checkBoxList.get(targetingNode.GetNthMarkupID(targetIndex)):
           self.targetingPlugin.targetTablePlugin.checkBoxList[targetingNode.GetNthMarkupID(targetIndex)].setChecked(checkboxStatus)
       self.updateAffectiveZone()
-      if not self.segmentationEditorShow3DButton.isChecked() == checked:
+      if not self.segmentationEditorShow3DButton.checked == checked:
         self.segmentationEditorShow3DButton.checked = checked
       if self.data.segmentModelNode:
         if not self.data.segmentModelNode.GetDisplayNode().GetVisibility() == checked:
@@ -501,7 +485,7 @@ class ProstateAblationSession(StepBasedSession):
     currentInfo = self.getPatientInformation(dicomFileName)
     currentID = currentInfo["PatientID"]
     patientName = currentInfo["PatientName"]
-    for seriesNumber, receivedInfo in seriesNumberPatientID.iteritems():
+    for seriesNumber, receivedInfo in seriesNumberPatientID.items():
       patientID = receivedInfo["PatientID"]
       if patientID is not None and patientID != currentID:
         m = 'WARNING:\n' \
@@ -518,8 +502,7 @@ class ProstateAblationSession(StepBasedSession):
   def getPatientIDValidationSource(self):
     # TODO: For loading case purposes it would be nice to keep track which series were accepted
     if len(self.loadableList.keys()) > 1:
-      keylist = self.loadableList.keys()
-      keylist.sort(key=lambda x: int(x.split(": ")[0]))
+      keylist = sorted(self.loadableList.keys(), key=lambda x: int(x.split(": ")[0]))
       return self.loadableList[keylist[0]][0]
     else:
       return None
@@ -546,7 +529,7 @@ class ProstateAblationSession(StepBasedSession):
         try:
           int(self.getDICOMValue(currentFile, DICOMTAGS.SERIES_NUMBER))
         except:
-          print "nothing: ", self.getDICOMValue(currentFile, DICOMTAGS.SERIES_NUMBER)
+          print("nothing: ", self.getDICOMValue(currentFile, DICOMTAGS.SERIES_NUMBER))
         currentSeriesNumber = int(self.getDICOMValue(currentFile, DICOMTAGS.SERIES_NUMBER))
         if currentSeriesNumber and currentSeriesNumber == seriesNumber:
           loadableList.append(currentFile)
@@ -704,6 +687,6 @@ class ProstateAblationSession(StepBasedSession):
   @onReturnProcessEvents
   def updateProgressBar(self, **kwargs):
     if self.progress:
-      for key, value in kwargs.iteritems():
+      for key, value in kwargs.items():
         if hasattr(self.progress, key):
           setattr(self.progress, key, value)
