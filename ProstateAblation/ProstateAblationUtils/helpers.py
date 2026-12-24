@@ -8,7 +8,7 @@ import slicer
 from SlicerDevelopmentToolboxUtils.decorators import logmethod
 from SlicerDevelopmentToolboxUtils.widgets import ExtendedQMessageBox
 
-from constants import ProstateAblationConstants as constants
+from .constants import ProstateAblationConstants as constants
 from SlicerDevelopmentToolboxUtils.module.logic import LogicBase
 from SlicerDevelopmentToolboxUtils.module.base import ModuleBase
 from SlicerDevelopmentToolboxUtils.mixins import ModuleWidgetMixin
@@ -95,13 +95,11 @@ class NewCaseSelectionNameWidget(qt.QMessageBox, ModuleWidgetMixin):
     self.notice.text = "" if not os.path.exists(self.newCaseDirectory) else "Note: Directory already exists."
 
 
-class SeriesTypeManager(LogicBase):
+class SeriesTypeManager(LogicBase, metaclass=Singleton):
 
   SeriesTypeManuallyAssignedEvent = vtk.vtkCommand.UserEvent + 2334
 
   MODULE_NAME = constants.MODULE_NAME
-
-  __metaclass__ = Singleton
 
   assignedSeries = {}
 
@@ -125,7 +123,7 @@ class SeriesTypeManager(LogicBase):
         if keyWord in series:
           seriesType = keyWord
           break
-    elif type(self.getSetting(settingName)) is type(unicode()):
+    elif type(self.getSetting(settingName)) is type(str()):
       if self.getSetting(settingName) in series:
         seriesType = self.getSetting(settingName)
     return seriesType
@@ -177,7 +175,7 @@ class SeriesTypeManager(LogicBase):
 
   def _hasSeriesType(self, series, seriesType):
     listItems = [str(item) for item in seriesType]
-    if self.assignedSeries.has_key(series):
+    if series in self.assignedSeries:
       for serieName in listItems:
         if self.assignedSeries[series] == serieName:
           return True

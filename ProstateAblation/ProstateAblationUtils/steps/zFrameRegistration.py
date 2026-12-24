@@ -8,7 +8,7 @@ import SimpleITK as sitk
 import sitkUtils
 
 from ..constants import ProstateAblationConstants
-from base import ProstateAblationLogicBase, ProstateAblationStep
+from .base import ProstateAblationLogicBase, ProstateAblationStep
 
 from SlicerDevelopmentToolboxUtils.decorators import onModuleSelected
 from SlicerDevelopmentToolboxUtils.helpers import SliceAnnotation
@@ -46,12 +46,10 @@ class OpenSourceZFrameRegistration(ZFrameRegistrationBase):
 
     params = {'inputVolume': self.inputVolume, 'startSlice': start, 'endSlice': end,
               'outputTransform': self.outputTransform}
-    print params
+    print(params)
     slicer.cli.run(slicer.modules.zframeregistration, None, params, wait_for_completion=True)
 
-class ProstateAblationZFrameRegistrationStepLogic(ProstateAblationLogicBase):
-
-  __metaclass__ = Singleton
+class ProstateAblationZFrameRegistrationStepLogic(ProstateAblationLogicBase, metaclass=Singleton):
 
   ZFRAME_MODEL_PATH = 'zframe-model.vtk'
   ZFRAME_TEMPLATE_VTK_FILE_NAME = 'CryoTemplate.vtk'
@@ -108,10 +106,17 @@ class ProstateAblationZFrameRegistrationStepLogic(ProstateAblationLogicBase):
     self.clearOldNodesByName(self.ZFRAME_MODEL_NAME)
     self.clearOldNodesByName(self.ZFRAME_TEMPLATE_NEEDLE_NAME)
 
+  @staticmethod
+  def loadRASModel(filename):
+    # The model files do not specify their coordinate system. They must be loaded as RAS, because by default
+    # Slicer assumes LPS, which would rotate the models by 180 degrees relative to the image and needle paths.
+    return slicer.util.loadNodeFromFile(filename, "ModelFile",
+                                        {"coordinateSystem": slicer.vtkMRMLStorageNode.CoordinateSystemRAS})
+
   def loadZFrameModel(self):
     zFrameModelPath = os.path.join(self.resourcesPath, "zframe", self.ZFRAME_MODEL_PATH)
     if not self.zFrameModelNode:
-      _, self.zFrameModelNode = slicer.util.loadModel(zFrameModelPath, returnNode=True)
+      self.zFrameModelNode = self.loadRASModel(zFrameModelPath)
       self.zFrameModelNode.SetName(self.ZFRAME_MODEL_NAME)
       slicer.mrmlScene.AddNode(self.zFrameModelNode)
       modelDisplayNode = self.zFrameModelNode.GetDisplayNode()
@@ -133,7 +138,7 @@ class ProstateAblationZFrameRegistrationStepLogic(ProstateAblationLogicBase):
     self.templateConfig = []
     defaultTemplateFile = os.path.join(self.resourcesPath, "zframe", self.ZFRAME_NEEDLEPATH_CONFIG_FILE_NAME)
 
-    reader = csv.reader(open(defaultTemplateFile, 'rb'))
+    reader = csv.reader(open(defaultTemplateFile, newline=''))
     try:
       next(reader)
       for row in reader:
@@ -155,12 +160,12 @@ class ProstateAblationZFrameRegistrationStepLogic(ProstateAblationLogicBase):
     self.templatePathOrigins = []
 
     zFrameTemplateModelFile= os.path.join(self.resourcesPath, self.ZFRAME_TEMPLATE_VTK_FILE_NAME)
-    _, self.tempModelNode = slicer.util.loadModel(zFrameTemplateModelFile, returnNode=True)
+    self.tempModelNode = self.loadRASModel(zFrameTemplateModelFile)
     self.tempModelNode.SetName(self.ZFRAME_TEMPLATE_NAME)
     self.modelNodeTag = self.tempModelNode.AddObserver(slicer.vtkMRMLTransformableNode.TransformModifiedEvent,
                                                        self.updateTemplateVectors)
     needlePathModelFile = os.path.join(self.resourcesPath, self.ZFRAME_NEEDLEPATH_VTK_FILE_NAME)
-    _, self.pathModelNode = slicer.util.loadModel(needlePathModelFile, returnNode=True)
+    self.pathModelNode = self.loadRASModel(needlePathModelFile)
 
     for row in self.templateConfig:
       p, n = self.extractPointsAndNormalVectors(row)
@@ -231,7 +236,7 @@ class ProstateAblationZFrameRegistrationStepLogic(ProstateAblationLogicBase):
 
   def getROIMinCenterMaxSliceNumbers(self, coverTemplateROI):
     center = [0.0, 0.0, 0.0]
-    coverTemplateROI.GetXYZ(center)
+    coverTemplateROI.GetCenterWorld(center)
     bounds = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     coverTemplateROI.GetRASBounds(bounds)
     pMin = [bounds[0], bounds[2], bounds[4]]
@@ -240,8 +245,7 @@ class ProstateAblationZFrameRegistrationStepLogic(ProstateAblationLogicBase):
             self.getIJKForXYZ(self.redSliceWidget, pMax)[2]]
 
   def getStartEndWithConnectedComponents(self, volume, center):
-    address = sitkUtils.GetSlicerITKReadWriteAddress(volume.GetName())
-    image = sitk.ReadImage(address)
+    image = sitkUtils.PullVolumeFromSlicer(volume)
     start = self.getStartSliceUsingConnectedComponents(center, image)
     end = self.getEndSliceUsingConnectedComponents(center, image)
     return start, end
@@ -275,7 +279,6 @@ class ProstateAblationZFrameRegistrationStep(ProstateAblationStep):
   LayoutClass = qt.QVBoxLayout
 
   def __init__(self, ProstateAblationSession):
-    self.annotationLogic = slicer.modules.annotations.logic()
     self.zFrameRegistrationClass = getattr(sys.modules[__name__], self.getSetting("ZFrame_Registration_Class_Name"))
     self.roiObserverTag = None
     self.coverTemplateROI = None
@@ -283,7 +286,6 @@ class ProstateAblationZFrameRegistrationStep(ProstateAblationStep):
     self.zFrameLabelVolume = None
     self.zFrameMaskedVolume = None
 
-    self.zFrameClickObserver = None
     self.zFrameInstructionAnnotation = None
 
     super(ProstateAblationZFrameRegistrationStep, self).__init__(ProstateAblationSession)
@@ -315,7 +317,7 @@ class ProstateAblationZFrameRegistrationStep(ProstateAblationStep):
 
   def onBackButtonClicked(self):
     self.resetZFrameRegistration()
-    self.annotationLogic.StopPlaceMode(True)
+    self.deactivateCreateROIMode()
     self.removeZFrameInstructionAnnotation()
     if self.session.previousStep:
       self.session.previousStep.active = True
@@ -440,7 +442,6 @@ class ProstateAblationZFrameRegistrationStep(ProstateAblationStep):
     self.setupFourUpView(self.logic.templateVolume)
     self.redSliceNode.SetSliceVisible(True)
     if self.zFrameRegistrationClass is OpenSourceZFrameRegistration:
-      self.addROIObserver()
       self.activateCreateROIMode()
       self.addZFrameInstructions()
 
@@ -449,7 +450,9 @@ class ProstateAblationZFrameRegistrationStep(ProstateAblationStep):
     self.approveZFrameRegistrationButton.enabled = False
     self.retryZFrameRegistrationButton.enabled = False
 
+    self.removeROIObserver()
     self.removeNodeFromMRMLScene(self.coverTemplateROI)
+    self.coverTemplateROI = None
     self.removeNodeFromMRMLScene(self.zFrameCroppedVolume)
     self.removeNodeFromMRMLScene(self.zFrameLabelVolume)
     self.removeNodeFromMRMLScene(self.zFrameMaskedVolume)
@@ -458,31 +461,38 @@ class ProstateAblationZFrameRegistrationStep(ProstateAblationStep):
       self.session.data.zFrameRegistrationResult = None
 
   def addROIObserver(self):
-    @vtk.calldata_type(vtk.VTK_OBJECT)
-    def onNodeAdded(caller, event, calldata):
-      node = calldata
-      if isinstance(node, slicer.vtkMRMLAnnotationROINode):
-        self.removeROIObserver()
-        self.coverTemplateROI = node
-        self.runZFrameRegistrationButton.enabled = self.isRegistrationPossible()
+    self.removeROIObserver()
+    self.roiObserverTag = self.coverTemplateROI.AddObserver(slicer.vtkMRMLMarkupsNode.PointPositionDefinedEvent,
+                                                            self.onROIPointPositionDefined)
 
-    if self.roiObserverTag:
-      self.removeROIObserver()
-    self.roiObserverTag = slicer.mrmlScene.AddObserver(slicer.vtkMRMLScene.NodeAddedEvent, onNodeAdded)
+  def onROIPointPositionDefined(self, caller, event):
+    if self.zFrameInstructionAnnotation:
+      self.onZFrameStepAccomplished()
+    self.runZFrameRegistrationButton.enabled = self.isRegistrationPossible()
 
   def isRegistrationPossible(self):
-    return self.coverTemplateROI is not None
+    # The ROI can be used only after both of its corners are placed
+    return self.coverTemplateROI is not None and self.coverTemplateROI.GetControlPointPlacementComplete()
 
   def removeROIObserver(self):
     if self.roiObserverTag:
-      self.roiObserverTag = slicer.mrmlScene.RemoveObserver(self.roiObserverTag)
+      self.coverTemplateROI.RemoveObserver(self.roiObserverTag)
+      self.roiObserverTag = None
 
   def activateCreateROIMode(self):
-    mrmlScene = self.annotationLogic.GetMRMLScene()
-    selectionNode = mrmlScene.GetNthNodeByClass(0, "vtkMRMLSelectionNode")
-    selectionNode.SetReferenceActivePlaceNodeClassName("vtkMRMLAnnotationROINode")
-    # self.annotationLogic.StopPlaceMode(False) # BUG: http://na-mic.org/Mantis/view.php?id=4355
-    self.annotationLogic.StartPlaceMode(False)
+    self.coverTemplateROI = slicer.mrmlScene.AddNewNodeByClass("vtkMRMLMarkupsROINode", "CoverTemplateROI")
+    self.coverTemplateROI.CreateDefaultDisplayNodes()
+    # Only show the outline of the ROI to not obscure the image
+    self.coverTemplateROI.GetDisplayNode().SetFillVisibility(False)
+    self.coverTemplateROI.GetDisplayNode().SetPropertiesLabelVisibility(False)
+    self.addROIObserver()
+    slicer.modules.markups.logic().SetActiveList(self.coverTemplateROI)
+    interactionNode = slicer.app.applicationLogic().GetInteractionNode()
+    interactionNode.SwitchToSinglePlaceMode()
+
+  def deactivateCreateROIMode(self):
+    interactionNode = slicer.app.applicationLogic().GetInteractionNode()
+    interactionNode.SwitchToViewTransformMode()
 
   def addZFrameInstructions(self, step=1):
     self.removeZFrameInstructionAnnotation()
@@ -490,12 +500,10 @@ class ProstateAblationZFrameRegistrationStep(ProstateAblationStep):
     text = ProstateAblationConstants.ZFrame_INSTRUCTION_STEPS[self.zFrameStep]
     self.zFrameInstructionAnnotation = SliceAnnotation(self.redWidget, text, yPos=55, horizontalAlign="center",
                                                        opacity=0.6, color=(0,0.6,0))
-    self.zFrameClickObserver = self.redSliceViewInteractor.AddObserver(vtk.vtkCommand.LeftButtonReleaseEvent,
-                                                      self.onZFrameStepAccomplished)
     # TODO
     # self.onShowAnnotationsToggled(self.showAnnotationsButton.checked)
 
-  def onZFrameStepAccomplished(self, observee, event):
+  def onZFrameStepAccomplished(self):
     self.removeZFrameInstructionAnnotation()
     nextStep = self.zFrameStep + 1
     if nextStep in ProstateAblationConstants.ZFrame_INSTRUCTION_STEPS.keys():
@@ -505,15 +513,12 @@ class ProstateAblationZFrameRegistrationStep(ProstateAblationStep):
     if hasattr(self, "zFrameInstructionAnnotation") and self.zFrameInstructionAnnotation:
       self.zFrameInstructionAnnotation.remove()
       self.zFrameInstructionAnnotation = None
-    if self.zFrameClickObserver :
-      self.redSliceViewInteractor.RemoveObserver(self.zFrameClickObserver)
-      self.zFrameClickObserver = None
 
   def onApplyZFrameRegistrationButtonClicked(self):
     zFrameTemplateVolume = self.logic.templateVolume
     try:
       if self.zFrameRegistrationClass is OpenSourceZFrameRegistration:
-        self.annotationLogic.SetAnnotationLockedUnlocked(self.coverTemplateROI.GetID())
+        self.coverTemplateROI.SetLocked(True)
         self.zFrameCroppedVolume = self.logic.createCroppedVolume(zFrameTemplateVolume, self.coverTemplateROI)
         self.zFrameLabelVolume = self.logic.createLabelMapFromCroppedVolume(self.zFrameCroppedVolume, "labelmap")
         self.zFrameMaskedVolume = self.logic.createMaskedVolume(zFrameTemplateVolume, self.zFrameLabelVolume,
@@ -526,7 +531,9 @@ class ProstateAblationZFrameRegistrationStep(ProstateAblationStep):
           self.logic.otsuFilter.SetInsideValue(0)
           self.logic.otsuFilter.SetOutsideValue(1)
           otsuITKVolume = self.logic.otsuFilter.Execute(inputVolume)
-          otsuOutputVolume = sitkUtils.PushToSlicer(otsuITKVolume, "otsuITKVolume", 0, True)
+          otsuOutputVolume = sitkUtils.PushVolumeToSlicer(otsuITKVolume,
+                                                          targetNode=slicer.mrmlScene.GetFirstNodeByName("otsuITKVolume"),
+                                                          name="otsuITKVolume")
           self.logic.dilateMask(otsuOutputVolume)
           start, end = self.logic.getStartEndWithConnectedComponents(otsuOutputVolume, center)
           self.zFrameRegistrationStartIndex.value = start
@@ -542,7 +549,7 @@ class ProstateAblationZFrameRegistrationStep(ProstateAblationStep):
 
     except AttributeError as exc:
       slicer.util.errorDisplay("An error occurred. For further information click 'Show Details...'",
-                   windowTitle=self.__class__.__name__, detailedText=str(exc.message))
+                   windowTitle=self.__class__.__name__, detailedText=str(exc))
     else:
       self.setBackgroundToVolumeID(zFrameTemplateVolume.GetID())
       self.approveZFrameRegistrationButton.enabled = True
@@ -557,10 +564,9 @@ class ProstateAblationZFrameRegistrationStep(ProstateAblationStep):
   def onApproveZFrameRegistrationButtonClicked(self):
     self.redSliceNode.SetSliceVisible(False)
     if self.zFrameRegistrationClass is OpenSourceZFrameRegistration:
-      self.annotationLogic.SetAnnotationVisibility(self.coverTemplateROI.GetID())
+      self.coverTemplateROI.SetDisplayVisibility(False)
     self.session.approvedCoverTemplate = self.logic.templateVolume
 
   def onRetryZFrameRegistrationButtonClicked(self):
     self.removeZFrameInstructionAnnotation()
-    self.annotationLogic.SetAnnotationVisibility(self.coverTemplateROI.GetID())
     self.initiateZFrameRegistrationStep()

@@ -9,7 +9,7 @@ import vtk
 from SlicerDevelopmentToolboxUtils.constants import COLOR
 from SlicerDevelopmentToolboxUtils.decorators import logmethod, onReturnProcessEvents, processEventsEvery
 from SlicerDevelopmentToolboxUtils.widgets import CustomStatusProgressbar
-from base import ProstateAblationLogicBase, ProstateAblationStep
+from .base import ProstateAblationLogicBase, ProstateAblationStep
 from ProstateAblationUtils.steps.plugins.case import ProstateAblationCaseManagerPlugin
 from ProstateAblationUtils.steps.plugins.training import ProstateAblationTrainingPlugin
 from ..constants import ProstateAblationConstants as constants
@@ -63,7 +63,7 @@ class ProstateAblationOverviewStep(ProstateAblationStep):
     self.intraopSeriesSelector = qt.QComboBox()
     self.intraopSeriesSelector.setSizePolicy(qt.QSizePolicy.Expanding, qt.QSizePolicy.Minimum)
     self.intraopSeriesSelector.setMinimumContentsLength(20)
-    self.intraopSeriesSelector.setSizeAdjustPolicy(qt.QComboBox().AdjustToMinimumContentsLength)
+    self.intraopSeriesSelector.setSizeAdjustPolicy(qt.QComboBox().AdjustToMinimumContentsLengthWithIcon)
     self._seriesModel = qt.QStandardItemModel()
     self.intraopSeriesSelector.setModel(self._seriesModel)
 
@@ -71,7 +71,7 @@ class ProstateAblationOverviewStep(ProstateAblationStep):
     super(ProstateAblationOverviewStep, self).setupConnections()
     self.needleTipLocateButton.clicked.connect(self.onNeedleTipLocateButtonClicked)
     self.trackTargetsButton.clicked.connect(self.onTrackTargetsButtonClicked)
-    self.intraopSeriesSelector.connect('currentIndexChanged(QString)', self.onIntraopSeriesSelectionChanged)
+    self.intraopSeriesSelector.connect('currentTextChanged(QString)', self.onIntraopSeriesSelectionChanged)
 
   def addSessionObservers(self):
     super(ProstateAblationOverviewStep, self).addSessionObservers()

@@ -71,7 +71,7 @@ class ProstateAblationTargetingStep(ProstateAblationStep):
   def onFinishStepButtonClicked(self):
     #To do, deactivate the drawing buttons when finish button clicked
     self.session.data.segmentModelNode = self.session.segmentationEditor.segmentationNode()
-    self.session.segmentationEditorNoneButton.click()
+    self.session.segmentationEditor.setActiveEffect(None)
     self.session.previousStep.active = True
   
   def setupConnections(self):

@@ -1,7 +1,7 @@
-import ConfigParser
+import configparser
 import inspect, os
 from SlicerDevelopmentToolboxUtils.mixins import ModuleWidgetMixin
-from constants import ProstateAblationConstants
+from .constants import ProstateAblationConstants
 
 class ConfigurationParser(ModuleWidgetMixin):
 
@@ -28,7 +28,7 @@ class ConfigurationParser(ModuleWidgetMixin):
     return tuple(stringValue.split(self.SEPERATOR))
 
   def loadConfiguration(self):
-    self.config = ConfigParser.RawConfigParser()
+    self.config = configparser.RawConfigParser(strict=False)
     self.config.read(self.configFile)
     if not self.getSetting("ZFrame_Registration_Class_Name"):
       self.setSetting("ZFrame_Registration_Class_Name", self.config.get('ZFrame Registration', 'class'))
