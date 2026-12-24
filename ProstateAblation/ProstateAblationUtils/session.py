@@ -595,7 +595,7 @@ class ProstateAblationSession(StepBasedSession):
     displayNode.SetTextScale(0)
     displayNode.SetGlyphScale(2.5)
     if starBurst:
-      displayNode.SetGlyphType(slicer.vtkMRMLAnnotationPointDisplayNode.StarBurst2D)
+      displayNode.SetGlyphType(slicer.vtkMRMLMarkupsDisplayNode.StarBurst2D)
     return displayNode
 
   def loadProcessedData(self, directory):
