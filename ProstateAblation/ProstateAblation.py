@@ -120,13 +120,7 @@ class ProstateAblationWidget(ModuleWidgetMixin, ScriptedLoadableModuleWidget):
       viewSettingButtons += step.viewSettingButtons
       
     self.layout.addWidget(self.createHLayout(viewSettingButtons))
-    self.setupAdditionalViewSettingButtons()
     self.resetViewSettingButtons()
-  
-  def setupAdditionalViewSettingButtons(self):
-    for step in self.session.steps:
-      step.setupIcons()
-      step.setupAdditionalViewSettingButtons()
   
   def resetViewSettingButtons(self):
     for step in self.session.steps:

@@ -13,5 +13,5 @@ class ProstateAblationConstants(object):
   LAYOUT_SIDE_BY_SIDE = slicer.vtkMRMLLayoutNode.SlicerLayoutSideBySideView
   ALLOWED_LAYOUTS = [LAYOUT_SIDE_BY_SIDE, LAYOUT_FOUR_UP, LAYOUT_RED_SLICE_ONLY]
 
-  ZFrame_INSTRUCTION_STEPS = {1: "Scroll and click into ZFrame center to set ROI center",
-                              2: "Click outside of upper right ZFrame corner to set ROI border"}
+  ZFrame_INSTRUCTION_STEPS = {1: "Scroll to ZFrame center and click outside of its upper left corner to set first ROI corner",
+                              2: "Click outside of lower right ZFrame corner to set opposite ROI corner"}
